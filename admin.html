@@ -340,6 +340,58 @@
         display: none !important;
       }
     }
+
+    /* MENU SEARCH */
+    .menu-search-wrap {
+      margin: 0 0 16px;
+      padding: 14px 16px;
+      background: #fff;
+      border: 1px solid #e9d9cb;
+      border-radius: 14px;
+    }
+
+    .menu-search-wrap label {
+      display: block;
+      margin-bottom: 7px;
+      color: #5b4032;
+      font-weight: 750;
+    }
+
+    .menu-admin-search {
+      display: block;
+      width: 100%;
+      min-height: 46px;
+      padding: 11px 13px;
+      border: 1px solid #dfcfc5;
+      border-radius: 10px;
+      background: #fffaf6;
+      color: #31251e;
+      font: inherit;
+      outline: none;
+      box-sizing: border-box;
+    }
+
+    .menu-admin-search:focus {
+      border-color: #cc4380;
+      box-shadow: 0 0 0 3px rgba(204, 67, 128, .13);
+    }
+
+    .menu-search-hint {
+      margin: 7px 0 0;
+      color: #80695c;
+      font-size: .78rem;
+      line-height: 1.4;
+    }
+
+    .menu-search-empty {
+      padding: 18px;
+      border: 1px dashed #dfcfc5;
+      border-radius: 12px;
+      color: #80695c;
+      text-align: center;
+      background: #fffaf6;
+    }
+
   </style>
 </head>
 
@@ -721,6 +773,21 @@
           >
             + Add category
           </button>
+        </div>
+
+        <div class="menu-search-wrap">
+          <label for="menu-admin-search">Search menu items</label>
+          <input
+            type="search"
+            id="menu-admin-search"
+            class="menu-admin-search"
+            placeholder="Search item name or category..."
+            autocomplete="off"
+            aria-describedby="menu-search-hint"
+          >
+          <p class="menu-search-hint" id="menu-search-hint">
+            Search within the menu list below. Clear the search to show all categories again.
+          </p>
         </div>
 
         <div
@@ -1245,6 +1312,87 @@
     type="module"
     src="js/cash-computation.js"
   ></script>
+
+  <!-- MENU SEARCH FILTER: preserves the existing Admin menu buttons -->
+  <script>
+    (() => {
+      const initMenuSearch = () => {
+        const input = document.getElementById("menu-admin-search");
+        const root = document.getElementById("menu-admin-root");
+        if (!input || !root || input.dataset.searchReady === "1") return;
+        input.dataset.searchReady = "1";
+
+        let query = "";
+        let observerQueued = false;
+
+        const applyFilter = () => {
+          const blocks = Array.from(root.querySelectorAll(".menu-cat-block"));
+          let visibleBlocks = 0;
+
+          blocks.forEach(block => {
+            const categoryTitle = block.querySelector(".menu-cat-title");
+            const categoryText = (categoryTitle?.innerText || "").toLowerCase();
+            const categoryMatches = !query || categoryText.includes(query);
+            const rows = Array.from(block.querySelectorAll("tbody tr"));
+            let matchingRows = 0;
+
+            rows.forEach(row => {
+              const rowMatches = !query || categoryMatches ||
+                (row.innerText || "").toLowerCase().includes(query);
+              row.hidden = !rowMatches;
+              if (rowMatches) matchingRows++;
+            });
+
+            const showBlock = !query || categoryMatches || matchingRows > 0;
+            block.hidden = !showBlock;
+            if (showBlock) visibleBlocks++;
+
+            const addButton = block.querySelector("[data-add-item]");
+            if (addButton) addButton.hidden = false;
+          });
+
+          let empty = document.getElementById("menu-search-empty");
+          if (query && visibleBlocks === 0) {
+            if (!empty) {
+              empty = document.createElement("div");
+              empty.id = "menu-search-empty";
+              empty.className = "menu-search-empty";
+              root.appendChild(empty);
+            }
+            empty.textContent =
+              `No menu items found for “${input.value.trim()}”.`;
+            empty.hidden = false;
+          } else if (empty) {
+            empty.hidden = true;
+          }
+        };
+
+        const scheduleFilter = () => {
+          if (observerQueued) return;
+          observerQueued = true;
+          requestAnimationFrame(() => {
+            observerQueued = false;
+            applyFilter();
+          });
+        };
+
+        input.addEventListener("input", () => {
+          query = input.value.trim().toLowerCase();
+          applyFilter();
+        });
+
+        const observer = new MutationObserver(scheduleFilter);
+        observer.observe(root, { childList: true, subtree: true });
+        applyFilter();
+      };
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initMenuSearch, { once: true });
+      } else {
+        initMenuSearch();
+      }
+    })();
+  </script>
 
 </body>
 </html>

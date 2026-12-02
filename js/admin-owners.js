@@ -1,4 +1,3 @@
-
 /**
  * CHILLAX CAFE POS — ADMIN OWNER SALES
  * COMPLETE js/admin-owners.js
@@ -433,6 +432,19 @@ function ownerOf(item) {
   }
 
   const category = categoryOf(item);
+
+  const itemName = norm(item.name);
+  const itemCategory = norm(category);
+
+  // LUMPIA SHANGHAI ADD-ONS
+  // Automatically count Lumpia Shanghai Add Ons
+  // under Kuya Gaa Sales.
+  if (
+    /\blumpia(?:ng)? shanghai\b/.test(itemName) &&
+    itemCategory.includes("add on")
+  ) {
+    return "gaa";
+  }
 
   const product = keyOf(
     category,
