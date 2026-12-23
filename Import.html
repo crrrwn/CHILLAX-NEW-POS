@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<pre id="log">Importing...</pre>
+<button id="backup">Save backup</button>
+<script type="module">
+import { db, authReady } from "./js/firebase-config.js";
+import { collection, doc, getDocs, getDocsFromCache, getDoc, getDocFromCache }
+  from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+import { encode } from "./js/local-db.js";
+
+const log = document.getElementById("log");
+const names = ["categories", "menu", "orders", "counters", "expenses", "cashEntries", "gcashPayments", "settings"];
+const limit = p => Promise.race([p, new Promise((_, no) => setTimeout(no, 8000))]);
+
+document.getElementById("backup").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...localStorage })]));
+  a.download = "chillax-backup.json";
+  a.click();
+};
+
+await authReady.catch(() => {});
+for (const name of names) {
+  const found = {};
+  const add = d => { if (d.exists()) found[d.id] = encode(d.data()); };
+  const refs = name === "settings"
+    ? [[getDocFromCache, doc(db, name, "pins")], [getDoc, doc(db, name, "pins")]]
+    : [[getDocsFromCache, collection(db, name)], [getDocs, collection(db, name)]];
+  for (const [get, ref] of refs) {
+    try {
+      const s = await limit(get(ref));
+      s.docs ? s.docs.forEach(add) : add(s);
+    } catch {}
+  }
+  const key = "chillax:" + name;
+  const merged = { ...found, ...JSON.parse(localStorage.getItem(key) || "{}") };
+  if (Object.keys(merged).length) localStorage.setItem(key, JSON.stringify(merged));
+  log.textContent += `\n${name}: ${Object.keys(merged).length}`;
+}
+log.textContent += "\nDone.";
+</script>
