@@ -412,6 +412,7 @@ function hasShanghaiInSetA(item) {
 /* IDENTIFY OWNER */
 
 function ownerOf(item) {
+  if (/graham/i.test(`${item.name} ${categoryOf(item)}`)) return "gaa";
   if (
     isShanghaiSilog(item) ||
     isShanghaiPartyTray(item)
