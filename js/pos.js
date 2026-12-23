@@ -1,4 +1,3 @@
-
 import {
   db,
   authReady
@@ -33,16 +32,12 @@ import {
   onSnapshot,
   query,
   orderBy,
-  where,
   doc,
   runTransaction,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 
-/* =========================================
-   AUTHENTICATION
-========================================= */
-
+/* AUTHENTICATION */
 const session = requireRole(["staff", "admin"]);
 
 if (!session) {
@@ -51,19 +46,21 @@ if (!session) {
 
 const $ = id => document.getElementById(id);
 
-$("logout-btn").addEventListener("click", logout);
+$("logout-btn").addEventListener(
+  "click",
+  logout
+);
 
 $("role-pill").textContent =
-  session.role === "admin" ? "Admin" : "Cashier";
+  session.role === "admin"
+    ? "Admin"
+    : "Cashier";
 
 if (session.role !== "admin") {
   $("admin-link").classList.add("hidden");
 }
 
-/* =========================================
-   ELEMENTS
-========================================= */
-
+/* ELEMENTS */
 const menuPane = $("item-grid");
 const tabsEl = $("category-tabs");
 const cartItemsEl = $("cart-items");
@@ -78,9 +75,6 @@ let cart = [];
 let recentOrders = [];
 let submitting = false;
 let searchText = "";
-
-let ordersUnsubscribe = null;
-let ordersListeningDay = "";
 
 const money = pesos;
 
@@ -103,7 +97,10 @@ const isDrink = (category, name = "") =>
     .test(name);
 
 const positiveInt = value =>
-  Math.max(0, Math.floor(Number(value) || 0));
+  Math.max(
+    0,
+    Math.floor(Number(value) || 0)
+  );
 
 const lineTotal = line =>
   Number(line.qty || 0) *
@@ -114,10 +111,7 @@ function newKey() {
     `${Date.now()}-${Math.random()}`;
 }
 
-/* =========================================
-   TAKEOUT BOXES
-========================================= */
-
+/* TAKEOUT BOXES */
 function currentBoxes() {
   return boxesForCart(cart, {
     "15": positiveInt($("box-15").value),
@@ -125,14 +119,10 @@ function currentBoxes() {
   });
 }
 
-/* =========================================
-   CUSTOM ADD-ONS
-========================================= */
-
+/* CUSTOM ADD-ONS */
 function currentAddons() {
   const name = $("addon-name").value.trim();
   const qty = positiveInt($("addon-qty").value);
-
   const unitPrice = Number(
     $("addon-price").value || 0
   );
@@ -153,10 +143,7 @@ function currentAddons() {
   }];
 }
 
-/* =========================================
-   MESSAGES
-========================================= */
-
+/* MESSAGES */
 function toast(message) {
   const node = $("toast");
 
@@ -173,15 +160,11 @@ function toast(message) {
 
 function connectionError(message) {
   const node = $("connection-banner");
-
   node.textContent = message;
   node.classList.remove("hidden");
 }
 
-/* =========================================
-   WAITING LIST LOCAL STORAGE
-========================================= */
-
+/* WAITING LIST LOCAL STORAGE */
 const QUEUE_KEY = "chillax_waiting_v1";
 const ACTIVE_KEY = "chillax_active_draft_v1";
 
@@ -205,9 +188,7 @@ function drafts() {
 function draftSnapshot() {
   return {
     id: newKey(),
-
     name: $("customer-name").value.trim(),
-
     created: new Date().toISOString(),
 
     cart: cart.map(item => ({
@@ -263,7 +244,6 @@ function saveActiveDraft() {
 
 function resetWorkingOrder() {
   restoringDraft = true;
-
   cart = [];
 
   const fields = {
@@ -290,10 +270,7 @@ function resetWorkingOrder() {
   renderCart();
 }
 
-/* =========================================
-   HOLD CURRENT ORDER
-========================================= */
-
+/* HOLD CURRENT ORDER */
 function holdCurrent() {
   if (submitting) return false;
 
@@ -316,7 +293,6 @@ function holdCurrent() {
     toast(
       "Waiting List is full (30 orders)."
     );
-
     return false;
   }
 
@@ -347,10 +323,7 @@ function holdCurrent() {
   return true;
 }
 
-/* =========================================
-   RESUME WAITING ORDER
-========================================= */
-
+/* RESUME WAITING ORDER */
 function restoreWaiting(id) {
   if (submitting) return;
 
@@ -426,10 +399,7 @@ function closeWaiting() {
   waitingOverlay = null;
 }
 
-/* =========================================
-   WAITING LIST MODAL
-========================================= */
-
+/* WAITING LIST MODAL */
 function showWaiting() {
   closeWaiting();
 
@@ -440,14 +410,12 @@ function showWaiting() {
   panel.className = "wait-dialog";
 
   const heading = document.createElement("h2");
-
   heading.textContent =
     "Waiting List — Unfinished Orders";
 
   panel.append(heading);
 
   const hint = document.createElement("p");
-
   hint.textContent =
     "Saved on this tablet only. " +
     "No Firebase order number or receipt until checkout.";
@@ -463,7 +431,6 @@ function showWaiting() {
     const details = document.createElement("div");
 
     const name = document.createElement("strong");
-
     name.textContent =
       record.name || "Unnamed customer";
 
@@ -479,7 +446,9 @@ function showWaiting() {
 
     description.textContent =
       `${quantity} items · ` +
-      new Date(record.created).toLocaleString("en-PH");
+      new Date(record.created).toLocaleString(
+        "en-PH"
+      );
 
     details.append(name, description);
 
@@ -498,7 +467,9 @@ function showWaiting() {
     remove.textContent = "Remove";
 
     remove.onclick = () => {
-      if (!confirm("Remove this unfinished order?")) {
+      if (
+        !confirm("Remove this unfinished order?")
+      ) {
         return;
       }
 
@@ -520,9 +491,7 @@ function showWaiting() {
 
   if (!list.length) {
     const empty = document.createElement("p");
-
     empty.textContent = "No waiting orders.";
-
     panel.append(empty);
   }
 
@@ -549,13 +518,8 @@ function showWaiting() {
   document.body.append(waitingOverlay);
 }
 
-/* =========================================
-   INITIALIZE WAITING LIST
-========================================= */
-
 function initializeWaitingList() {
   const toolbar = document.createElement("div");
-
   toolbar.className = "wait-actions";
 
   const hold = document.createElement("button");
@@ -579,7 +543,6 @@ function initializeWaitingList() {
   )?.append(toolbar);
 
   /* RESTORE ACTIVE DRAFT AFTER REFRESH */
-
   const active = readStore(ACTIVE_KEY, null);
 
   if (active && Array.isArray(active.cart)) {
@@ -626,24 +589,21 @@ function initializeWaitingList() {
   }
 }
 
-/* =========================================
-   TODAY'S EXISTING ORDERS
-========================================= */
-
+/* TODAY'S EXISTING ORDERS */
 function availableOrders() {
   const today = dayKey();
 
-  return recentOrders.filter(order => {
-    const orderDay =
-      order.dayKey ||
+  return recentOrders.filter(
+    order =>
       (
-        order.createdAt?.toDate
-          ? dayKey(order.createdAt.toDate())
-          : ""
-      );
-
-    return orderDay === today;
-  });
+        order.dayKey ||
+        (
+          order.createdAt?.toDate
+            ? dayKey(order.createdAt.toDate())
+            : ""
+        )
+      ) === today
+  );
 }
 
 function renderExistingOrders() {
@@ -677,70 +637,7 @@ function renderExistingOrders() {
     : "Place order & print";
 }
 
-/* =========================================
-   LIVE ORDERS — TODAY ONLY
-========================================= */
-
-function listenTodayOrders() {
-  const today = dayKey();
-
-  if (
-    ordersUnsubscribe &&
-    ordersListeningDay === today
-  ) {
-    return;
-  }
-
-  if (ordersUnsubscribe) {
-    ordersUnsubscribe();
-    ordersUnsubscribe = null;
-  }
-
-  ordersListeningDay = today;
-
-  // Manila business day boundaries.
-  const start = new Date(
-    `${today}T00:00:00+08:00`
-  );
-
-  const end = new Date(
-    start.getTime() + 24 * 60 * 60 * 1000
-  );
-
-  ordersUnsubscribe = onSnapshot(
-    query(
-      collection(db, "orders"),
-      where("createdAt", ">=", start),
-      where("createdAt", "<", end),
-      orderBy("createdAt", "desc")
-    ),
-
-    snapshot => {
-      recentOrders = snapshot.docs.map(item => ({
-        id: item.id,
-        ...item.data()
-      }));
-
-      renderExistingOrders();
-    },
-
-    error => {
-      console.error(
-        "Today's orders failed:",
-        error
-      );
-
-      connectionError(
-        `Orders failed: ${error.message}`
-      );
-    }
-  );
-}
-
-/* =========================================
-   LIVE FIREBASE MENU
-========================================= */
-
+/* LIVE FIREBASE MENU */
 async function listenMenu() {
   await authReady;
 
@@ -829,14 +726,30 @@ async function listenMenu() {
     )
   );
 
-  // Do not load the entire historical orders collection.
-  listenTodayOrders();
+  onSnapshot(
+    query(
+      collection(db, "orders"),
+      orderBy("createdAt", "desc")
+    ),
+
+    snapshot => {
+      recentOrders = snapshot.docs.map(
+        item => ({
+          id: item.id,
+          ...item.data()
+        })
+      );
+
+      renderExistingOrders();
+    },
+
+    error => connectionError(
+      `Orders failed: ${error.message}`
+    )
+  );
 }
 
-/* =========================================
-   CATEGORY TABS
-========================================= */
-
+/* CATEGORY TABS */
 function renderTabs() {
   tabsEl.replaceChildren();
 
@@ -869,10 +782,7 @@ function renderTabs() {
   });
 }
 
-/* =========================================
-   PRODUCT GRID
-========================================= */
-
+/* PRODUCT GRID */
 function renderGrid() {
   const items = searchText
     ? [...menuByCategory.values()]
@@ -963,10 +873,7 @@ function renderGrid() {
   });
 }
 
-/* =========================================
-   ADD PRODUCT TO CART
-========================================= */
-
+/* ADD PRODUCT TO CART */
 function addToCart(item, size, unitPrice) {
   cart.push({
     key: newKey(),
@@ -993,10 +900,7 @@ function addToCart(item, size, unitPrice) {
   renderCart();
 }
 
-/* =========================================
-   CURRENT ORDER
-========================================= */
-
+/* CURRENT ORDER */
 function renderCart() {
   cartItemsEl.replaceChildren();
 
@@ -1038,7 +942,6 @@ function renderCart() {
     }
 
     const row = document.createElement("div");
-
     row.className = "cart-line";
 
     const meal = isMealItem(line);
@@ -1076,6 +979,7 @@ function renderCart() {
 
     row.innerHTML = `
       <div class="info">
+
         <div class="name">
           ${escapeHtml(line.name)}
         </div>
@@ -1117,7 +1021,6 @@ function renderCart() {
                         : ""
                     }
                   >
-
                   Discount this item
                 </label>
 
@@ -1184,6 +1087,7 @@ function renderCart() {
             `
             : ""
         }
+
       </div>
 
       <div class="qty-control">
@@ -1207,7 +1111,6 @@ function renderCart() {
     `;
 
     /* PER-ITEM SERVICE */
-
     const serviceSelect = row.querySelector(
       ".serve-select"
     );
@@ -1220,7 +1123,6 @@ function renderCart() {
     };
 
     /* PER-ITEM BOX */
-
     const boxSelect = row.querySelector(
       ".meal-box-select"
     );
@@ -1235,7 +1137,6 @@ function renderCart() {
     }
 
     /* NOTES */
-
     row.querySelector(
       ".custom-note"
     ).oninput = event => {
@@ -1244,7 +1145,6 @@ function renderCart() {
     };
 
     /* DISCOUNT */
-
     const discountToggle = row.querySelector(
       ".discount-enabled"
     );
@@ -1273,7 +1173,6 @@ function renderCart() {
     }
 
     /* QUANTITY */
-
     row.querySelector(
       '[data-act="inc"]'
     ).onclick = () => {
@@ -1296,7 +1195,6 @@ function renderCart() {
     };
 
     /* REMOVE */
-
     row.querySelector(
       '[data-act="remove"]'
     ).onclick = () => {
@@ -1308,7 +1206,6 @@ function renderCart() {
     };
 
     /* SPLIT DINE IN AND TAKE OUT */
-
     const split = row.querySelector(
       ".split-serve"
     );
@@ -1321,7 +1218,6 @@ function renderCart() {
 
         cart.push({
           ...line,
-
           key: newKey(),
           qty: 1,
 
@@ -1339,7 +1235,6 @@ function renderCart() {
   }
 
   /* TOTAL CALCULATIONS */
-
   const boxes = currentBoxes();
   const extras = currentAddons();
 
@@ -1410,10 +1305,7 @@ function renderCart() {
   saveActiveDraft();
 }
 
-/* =========================================
-   PARTY BOX CHOICES AND TRAY SIZES
-========================================= */
-
+/* PARTY BOX CHOICES AND TRAY SIZES */
 function openSizeModal(item) {
   const variants = item.variants?.length
     ? item.variants
@@ -1510,7 +1402,6 @@ function openSizeModal(item) {
                       type="checkbox"
                       data-party-choice="${index}"
                     >
-
                     ${escapeHtml(choice)}
                   </label>
                 `).join("")}
@@ -1553,6 +1444,7 @@ function openSizeModal(item) {
             Add to order
           </button>
         </div>
+
       </div>
     </div>
   `;
@@ -1656,10 +1548,7 @@ function openSizeModal(item) {
   };
 }
 
-/* =========================================
-   EVENTS
-========================================= */
-
+/* EVENTS */
 $("menu-search").addEventListener(
   "input",
   event => {
@@ -1675,7 +1564,6 @@ $("menu-search").addEventListener(
  * Default Dine In / Take Out only affects
  * NEW items, not previous cart items.
  */
-
 $("order-type").addEventListener(
   "change",
   () => {
@@ -1716,10 +1604,7 @@ document.addEventListener(
   }
 );
 
-/* =========================================
-   CHECKOUT — FIXED FIRESTORE SAVE
-========================================= */
-
+/* CHECKOUT */
 checkoutBtn.addEventListener(
   "click",
   async () => {
@@ -1734,7 +1619,6 @@ checkoutBtn.addEventListener(
       toast(
         "Enter valid add-on quantity and price."
       );
-
       return;
     }
 
@@ -1773,17 +1657,6 @@ checkoutBtn.addEventListener(
     const charge = orderTotal(delta);
 
     if (
-      !Number.isFinite(charge) ||
-      charge < 0
-    ) {
-      toast(
-        "Invalid order total. Please check the cart."
-      );
-
-      return;
-    }
-
-    if (
       !items.length &&
       !addons.length &&
       !boxTotal(boxes)
@@ -1792,14 +1665,11 @@ checkoutBtn.addEventListener(
     }
 
     submitting = true;
-
     renderCart();
 
-    checkoutBtn.disabled = true;
     checkoutBtn.textContent = "Saving order…";
 
     try {
-      // Wait until Firebase authentication is ready.
       await authReady;
 
       const selectedId =
@@ -1807,11 +1677,9 @@ checkoutBtn.addEventListener(
 
       let printPayload;
 
-      /* =====================================
-         ADD ITEMS TO EXISTING ORDER
-      ===================================== */
-
       if (selectedId) {
+
+        /* ADD ITEMS TO EXISTING ORDER */
         const reference = doc(
           db,
           "orders",
@@ -1833,8 +1701,7 @@ checkoutBtn.addEventListener(
 
             const old = snapshot.data();
 
-            const oldDate =
-              old.dayKey ||
+            const oldDate = old.dayKey ||
               (
                 old.createdAt?.toDate
                   ? dayKey(old.createdAt.toDate())
@@ -1944,9 +1811,7 @@ checkoutBtn.addEventListener(
                 next.legacyPackagingFee,
 
               packagingFee: next.packagingFee,
-
               total: next.total,
-
               addOnTotal: next.addOnTotal,
 
               discountMode: next.discountMode,
@@ -1987,10 +1852,7 @@ checkoutBtn.addEventListener(
 
       } else {
 
-        /* =====================================
-           NEW CUSTOMER ORDER
-        ===================================== */
-
+        /* NEW CUSTOMER ORDER */
         const date = dayKey();
 
         const counterReference = doc(
@@ -2003,37 +1865,19 @@ checkoutBtn.addEventListener(
           collection(db, "orders")
         );
 
-        const selectedPayment =
-          $("payment-method").value;
-
-        if (
-          !["Cash", "GCash"].includes(selectedPayment)
-        ) {
-          throw Error(
-            "Invalid payment method selected."
-          );
-        }
-
-        const serviceTypes = new Set(
-          items.map(item => item.serveType)
-        );
-
-        const selectedOrderType =
-          serviceTypes.has("Take Out")
-            ? "Take Out"
-            : serviceTypes.has("Dine In")
-              ? "Dine In"
-              : $("order-type").value;
-
         const order = {
           ...delta,
 
           dayKey: date,
 
-          orderType: selectedOrderType,
+          orderType: items.some(
+            item =>
+              item.serveType === "Take Out"
+          )
+            ? "Take Out"
+            : $("order-type").value,
 
-          // FIX: Save the actual selected payment method.
-          paymentMethod: selectedPayment,
+          paymentMethod: "Cash",
 
           customerName:
             $("customer-name").value.trim(),
@@ -2041,32 +1885,18 @@ checkoutBtn.addEventListener(
           cashierRole: session.role,
 
           total: charge,
-
           addOnTotal: addonsTotal(delta)
         };
 
         const maxExistingToday =
           availableOrders().reduce(
-            (maximum, item) => {
-              const number = Number(item.orderNumber);
-
-              if (
-                !Number.isSafeInteger(number) ||
-                number < 0
-              ) {
-                return maximum;
-              }
-
-              return Math.max(maximum, number);
-            },
+            (number, item) =>
+              Math.max(
+                number,
+                Number(item.orderNumber) || 0
+              ),
             0
           );
-
-        /*
-         * FIXED COUNTER:
-         * Prevent NaN, decimals, invalid values,
-         * and duplicate order numbers.
-         */
 
         const orderNumber = await runTransaction(
           db,
@@ -2075,27 +1905,14 @@ checkoutBtn.addEventListener(
               counterReference
             );
 
-            const rawCounter = snapshot.exists()
-              ? Number(snapshot.data()?.value)
-              : 0;
-
-            const safeCounter =
-              Number.isSafeInteger(rawCounter) &&
-              rawCounter >= 0
-                ? rawCounter
-                : 0;
-
-            const next =
-              Math.max(
-                safeCounter,
-                maxExistingToday
-              ) + 1;
-
-            if (!Number.isSafeInteger(next)) {
-              throw Error(
-                "Invalid order number. Please check the order counter."
-              );
-            }
+            const next = Math.max(
+              Number(
+                snapshot.exists()
+                  ? snapshot.data().value
+                  : 0
+              ),
+              maxExistingToday
+            ) + 1;
 
             transaction.set(
               counterReference,
@@ -2109,9 +1926,7 @@ checkoutBtn.addEventListener(
               orderReference,
               {
                 ...order,
-
                 orderNumber: next,
-
                 createdAt: serverTimestamp()
               }
             );
@@ -2122,7 +1937,6 @@ checkoutBtn.addEventListener(
 
         printPayload = {
           ...order,
-
           orderNumber,
 
           printedAt:
@@ -2130,10 +1944,7 @@ checkoutBtn.addEventListener(
         };
       }
 
-      /* =====================================
-         CLEAR ONLY AFTER SUCCESSFUL SAVE
-      ===================================== */
-
+      /* CLEAR AFTER SUCCESSFUL SAVE */
       cart = [];
 
       try {
@@ -2156,21 +1967,13 @@ checkoutBtn.addEventListener(
         `Order #${printPayload.orderNumber} saved. Printing…`
       );
 
-      /* =====================================
-         PRINT ONLY AFTER FIRESTORE SAVE
-      ===================================== */
-
       try {
         await printOrder(printPayload);
-
       } catch (printError) {
-        console.error(
-          "Printing failed:",
-          printError
-        );
+        console.error(printError);
 
         toast(
-          "Order saved! Reprint from Admin → Recent Orders."
+          "Saved! Reprint from Admin → Recent Orders."
         );
       }
 
@@ -2180,36 +1983,9 @@ checkoutBtn.addEventListener(
         error
       );
 
-      const code = String(
-        error?.code || ""
-      ).toLowerCase();
-
-      const message = String(
-        error?.message || "Unknown error"
+      toast(
+        `Not saved: ${error.message}`
       );
-
-      if (
-        code.includes("resource-exhausted") ||
-        /quota exceeded|daily quota/i.test(message)
-      ) {
-        toast(
-          "Not saved: Firebase quota exceeded. " +
-          "Check Firestore Usage."
-        );
-
-      } else if (
-        code.includes("permission-denied")
-      ) {
-        toast(
-          "Not saved: Firestore permission denied. " +
-          "Check Firebase Authentication and published rules."
-        );
-
-      } else {
-        toast(
-          `Not saved: ${message}`
-        );
-      }
 
     } finally {
       submitting = false;
@@ -2218,10 +1994,7 @@ checkoutBtn.addEventListener(
   }
 );
 
-/* =========================================
-   DAILY ORDER REFRESH
-========================================= */
-
+/* DAILY ORDER REFRESH */
 let lastBusinessDay = dayKey();
 
 setInterval(() => {
@@ -2230,22 +2003,15 @@ setInterval(() => {
   if (today === lastBusinessDay) return;
 
   lastBusinessDay = today;
-
-  // Reconnect the listener for the new Manila day.
-  listenTodayOrders();
-
   renderExistingOrders();
-
 }, 60000);
 
-/* =========================================
-   POS DESIGN
-========================================= */
-
+/* POS DESIGN */
 const styles = document.createElement("style");
 
 styles.textContent = `
 @media screen {
+
   .cart-service-group {
     background: #f7ece3;
     color: #533626;
@@ -2416,10 +2182,7 @@ styles.textContent = `
 
 document.head.append(styles);
 
-/* =========================================
-   START POS
-========================================= */
-
+/* START POS */
 initializeWaitingList();
 
 listenMenu().catch(error => {
