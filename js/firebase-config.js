@@ -1,6 +1,14 @@
+// Firebase initialization shared by every page.
+// Uses the CDN "modular" SDK so no build step / npm install is required —
+// just open the HTML files (or host them) and it works.
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
-import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+import {
+  getAuth,
+  signInAnonymously,
+  onAuthStateChanged,
+} from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBvFxXhe-1nW6fEuHP_YzXJlDwgvm8jEQc",
@@ -19,6 +27,11 @@ export const db = initializeFirestore(app, {
 });
 export const auth = getAuth(app);
 
+// The app has no per-employee accounts — it uses simple shared PINs
+// (see js/auth.js). Firestore security rules just require *some*
+// signed-in user, so every page signs in anonymously before touching
+// the database. This resolves once auth is ready.
+// Reject on Firebase failures rather than leaving the PIN screen stuck forever.
 export const authReady = new Promise((resolve, reject) => {
   let finished = false;
   const timeout = setTimeout(() => fail(new Error("Firebase sign-in timed out. Check your internet connection and Firebase Authentication settings.")), 12000);
