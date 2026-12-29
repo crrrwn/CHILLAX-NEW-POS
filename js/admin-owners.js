@@ -1142,7 +1142,57 @@ function renderChoices(owner) {
   }
 }
 
+function renderUnassigned() {
+  const card = $("owner-gaa-body")?.closest(".owner-card");
+  if (!card) return;
+
+  let box = $("owner-unassigned");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "owner-unassigned";
+    box.className = "owner-card";
+    card.after(box);
+  }
+
+  const found = new Map();
+  for (const order of state.orders) {
+    for (const item of [...(order.items || []), ...(order.addons || [])]) {
+      if (ownerOf(item)) continue;
+      const key = keyOf(categoryOf(item), item.name);
+      const row = found.get(key) || { label: `${categoryOf(item) || "No category"} · ${item.name}`, qty: 0, last: "" };
+      row.qty += num(item.qty);
+      if (orderDate(order) > row.last) row.last = orderDate(order);
+      found.set(key, row);
+    }
+  }
+
+  const title = document.createElement("h3");
+  title.textContent = "Sold but not yet in Kuya Gaa or Kuya Boss (all dates)";
+  box.replaceChildren(title);
+
+  for (const [key, row] of [...found].sort((x, y) => y[1].last.localeCompare(x[1].last))) {
+    const line = document.createElement("div");
+    line.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0";
+
+    const text = document.createElement("span");
+    text.textContent = `${row.label} (${row.qty} pcs, last ${row.last})`;
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-sm btn-primary";
+    button.textContent = "Add to Kuya Gaa";
+    button.onclick = () => changeRule("gaa", "items", key, true);
+
+    line.append(text, button);
+    box.append(line);
+  }
+
+  if (!found.size) box.append("None.");
+}
+
 function renderAll() {
+  renderUnassigned();
+
   for (const owner of OWNERS) {
     renderOwner(owner);
     renderChoices(owner);
@@ -2575,4 +2625,4 @@ setInterval(() => {
   previousDay = next;
 
   renderAll();
-}, 60000);
+}, 60000);O
