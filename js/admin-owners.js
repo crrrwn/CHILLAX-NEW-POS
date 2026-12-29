@@ -415,7 +415,9 @@ function ownerOf(item) {
   const name = String(item.name || "").toLowerCase();
   const category = String(categoryOf(item) || "").toLowerCase();
 
-  if (/graham|(iced?|hot) coffee|frapp/.test(`${name} ${category}`)) return "gaa";
+  const current = state.menu.find(p => p.id === item.menuId)?.category || "";
+
+  if (/graham|frapp|coffee(?! jelly)/i.test(`${name} ${category} ${current}`)) return "gaa";
 
   if (isSetA(item)) {
     return hasShanghaiInSetA(item) ? "gaa" : null;
@@ -882,7 +884,7 @@ function renderOwner(owner) {
   const pageCount = Math.max(
     1,
     Math.ceil(
-      report.rows.length / 5
+      report.rows.length / 1000
     )
   );
 
@@ -896,8 +898,8 @@ function renderOwner(owner) {
     );
 
   const visible = report.rows.slice(
-    (page - 1) * 5,
-    page * 5
+    (page - 1) * 1000,
+    page * 1000
   );
 
   let lastCategory = null;
