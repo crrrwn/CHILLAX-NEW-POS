@@ -417,7 +417,7 @@ function ownerOf(item) {
 
   const current = state.menu.find(p => p.id === item.menuId)?.category || "";
 
-  if (/graham|frapp|coffee(?! jelly)/i.test(`${name} ${category} ${current}`)) return "gaa";
+  if (/graham|frapp|(iced?|hot) coffee|hot & cold coffee/i.test(`${name} ${category} ${current}`)) return "gaa";
 
   if (isSetA(item)) {
     return hasShanghaiInSetA(item) ? "gaa" : null;
@@ -425,7 +425,7 @@ function ownerOf(item) {
 
   if (
     /shanghai/.test(name) &&
-    (/silog/.test(name) || /party tray|ala ?carte|a la carte|add[\s-]?ons?/.test(category))
+    (/silog/.test(name) || /party tray|al(a )?a?carte|a la carte|add[\s-]?ons?/.test(category))
   ) {
     return "gaa";
   }
