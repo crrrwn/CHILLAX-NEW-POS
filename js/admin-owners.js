@@ -804,6 +804,7 @@ function calculate(owner) {
     ...grouped.values()
   ].sort(
     (a, b) =>
+      a.category.localeCompare(b.category) ||
       b.sales - a.sales ||
       a.name.localeCompare(b.name)
   );
@@ -899,7 +900,25 @@ function renderOwner(owner) {
     page * 5
   );
 
+  let lastCategory = null;
+
   for (const item of visible) {
+    if (item.category !== lastCategory) {
+      lastCategory = item.category;
+
+      const group = report.rows.filter(row => row.category === item.category);
+      const head = document.createElement("tr");
+      const cell = document.createElement("td");
+
+      cell.colSpan = 4;
+      cell.style.cssText = "font-weight:700;background:#f1e4d3;color:#4a2c1a";
+      cell.textContent = `${item.category}: ${group.reduce((n, r) => n + r.qty, 0)} pcs, ` +
+        pesos(rounded(group.reduce((n, r) => n + r.sales, 0)));
+
+      head.append(cell);
+      body.append(head);
+    }
+
     const tr = document.createElement("tr");
 
     for (
