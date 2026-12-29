@@ -120,6 +120,14 @@ function commit(ops) {
       }
     }
   }
+  /* A deleted last order frees its order number. */
+  const days = ops.filter(o => o.type === "delete" && o.ref.c === "orders")
+    .map(o => JSON.parse(localStorage.getItem(P + "orders") || "{}")[o.ref.id]?.dayKey).filter(Boolean);
+  for (const day of days) {
+    const counters = changed.counters ||= read("counters");
+    const value = Math.max(0, ...Object.values(changed.orders).filter(o => o.dayKey === day).map(o => Number(o.orderNumber) || 0));
+    counters[`orderNumber-${day}`] = { value, dayKey: day };
+  }
   for (const [c, all] of Object.entries(changed)) {
     localStorage.setItem(P + c, JSON.stringify(all));
     notify(c);
