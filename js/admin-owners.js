@@ -6,7 +6,7 @@
  * Iced Coffee, Hot Coffee, Frappe,
  * Lumpia Shanghai Alacarte,
  * Shanghai Silog = P30/serving,
- * Party Box/Party Tray Set A with Shanghai = P450/set,
+ * Party Box/Party Tray Set A with Shanghai = P400/set,
  * Lumpia Shanghai Party Trays = actual saved price,
  * NO takeout boxes.
  *
@@ -412,92 +412,30 @@ function hasShanghaiInSetA(item) {
 /* IDENTIFY OWNER */
 
 function ownerOf(item) {
-  if (/graham/i.test(`${item.name} ${categoryOf(item)}`)) return "gaa";
-  if (
-    isShanghaiSilog(item) ||
-    isShanghaiPartyTray(item)
-  ) {
-    return "gaa";
-  }
+  const name = String(item.name || "").toLowerCase();
+  const category = String(categoryOf(item) || "").toLowerCase();
 
-  /*
-   * SET A:
-   * Count only the Shanghai share.
-   * Never count the complete Set A price.
-   */
+  if (/graham|(iced?|hot) coffee|frapp/.test(`${name} ${category}`)) return "gaa";
 
   if (isSetA(item)) {
-    return hasShanghaiInSetA(item)
-      ? "gaa"
-      : null;
+    return hasShanghaiInSetA(item) ? "gaa" : null;
   }
 
-  const category = categoryOf(item);
-
-  const itemName = norm(item.name);
-  const itemCategory = norm(category);
-
-  // LUMPIA SHANGHAI ADD-ONS
-  // Automatically count Lumpia Shanghai Add Ons
-  // under Kuya Gaa Sales.
   if (
-    /\blumpia(?:ng)? shanghai\b/.test(itemName) &&
-    itemCategory.includes("add on")
+    /shanghai/.test(name) &&
+    (/silog/.test(name) || /party tray|ala ?carte|a la carte|add[\s-]?ons?/.test(category))
   ) {
     return "gaa";
   }
 
-  const product = keyOf(
-    category,
-    item.name
-  );
+  const product = keyOf(categoryOf(item), item.name);
 
-  if (
-    state.rules.gaa.items.includes(
-      product
-    )
-  ) {
-    return "gaa";
-  }
+  if (state.rules.gaa.items.includes(product)) return "gaa";
+  if (state.rules.boss.items.includes(product)) return "boss";
+  if (/\b(samyang|buldak)\b/.test(name)) return "boss";
 
-  if (
-    state.rules.boss.items.includes(
-      product
-    )
-  ) {
-    return "boss";
-  }
-
-  /* SAMYANG AND BULDAK */
-
-  if (
-    /\b(samyang|buldak)\b/.test(
-      norm(item.name)
-    )
-  ) {
-    return "boss";
-  }
-
-  /* CUSTOM CATEGORY ASSIGNMENTS */
-
-  if (
-    state.rules.gaa.categories.some(
-      categoryName =>
-        norm(categoryName) ===
-        norm(category)
-    )
-  ) {
-    return "gaa";
-  }
-
-  if (
-    state.rules.boss.categories.some(
-      categoryName =>
-        norm(categoryName) ===
-        norm(category)
-    )
-  ) {
-    return "boss";
+  for (const owner of OWNERS) {
+    if (state.rules[owner].categories.some(c => norm(c) === norm(categoryOf(item)))) return owner;
   }
 
   return null;
@@ -802,11 +740,11 @@ function calculate(owner) {
        * PARTY BOX / PARTY TRAY SET A
        * WITH LUMPIANG SHANGHAI:
        *
-       * P450 PER SET
+       * P400 PER SET
        *
-       * 1 set = P450
-       * 2 sets = P900
-       * 3 sets = P1350
+       * 1 set = P400
+       * 2 sets = P800
+       * 3 sets = P1200
        */
 
       if (
@@ -814,7 +752,7 @@ function calculate(owner) {
         isSetA(item) &&
         hasShanghaiInSetA(item)
       ) {
-        sales = qty * 450;
+        sales = qty * 400;
 
         title =
           "Set A — Lumpiang Shanghai share";
@@ -1030,7 +968,7 @@ function renderOwner(owner) {
     if (owner === "gaa") {
       summary.textContent =
         `Products: ${pesos(report.productSales)} · ` +
-        `Set A with Shanghai: ₱450/set · ` +
+        `Set A with Shanghai: ₱400/set · ` +
         `Shanghai Party Trays: saved price · ` +
         `Shanghai Silog: ₱30/serving · ` +
         `Boxes excluded.`;
@@ -1288,7 +1226,7 @@ function printOwner(owner) {
       note:
         owner === "gaa"
           ? (
-              "Set A w/ Shanghai: P450; " +
+              "Set A w/ Shanghai: P400; " +
               "Shanghai trays: saved price; " +
               "Silog: P30. No boxes."
             )
