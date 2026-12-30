@@ -861,6 +861,9 @@ function calculate(owner) {
    RENDER OWNER REPORT
 ====================================== */
 
+const LESS = { gaa: 5, boss: 3 };
+const lessOf = (owner, total) => rounded(total * LESS[owner] / 100);
+
 function renderOwner(owner) {
   const body = $(
     `owner-${owner}-body`
@@ -870,8 +873,22 @@ function renderOwner(owner) {
 
   const report = calculate(owner);
 
+  const less = lessOf(owner, report.total);
+
   $(`owner-${owner}-sales`).textContent =
-    pesos(report.total);
+    pesos(rounded(report.total - less));
+
+  let deduction = $(`owner-${owner}-less`);
+
+  if (!deduction) {
+    deduction = document.createElement("p");
+    deduction.id = `owner-${owner}-less`;
+    deduction.className = "owner-note";
+    body.closest(".owner-card")?.querySelector(".owner-stats")?.after(deduction);
+  }
+
+  deduction.textContent =
+    `Gross ${pesos(report.total)} · Less ${LESS[owner]}%: ${pesos(less)} · Net ${pesos(rounded(report.total - less))}`;
 
   $(`owner-${owner}-qty`).textContent =
     String(report.qty);
@@ -1294,7 +1311,10 @@ function printOwner(owner) {
       productSales: report.productSales,
       boxSales: report.boxSales,
 
+      total: rounded(report.total - lessOf(owner, report.total)),
+
       note:
+        `Gross ${pesos(report.total)}; Less ${LESS[owner]}%: ${pesos(lessOf(owner, report.total))}. ` +
         owner === "gaa"
           ? (
               "Set A w/ Shanghai: P400; " +

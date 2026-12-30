@@ -178,8 +178,8 @@ function list() {
 
 function print(o) {
   const row = (a, b) => `<div style="display:flex;justify-content:space-between;gap:4px"><span>${a}</span><span>${b}</span></div>`;
-  $("print-area").innerHTML = ["CUSTOMER", "KITCHEN"].map(copy => `<section class="receipt" style="break-after:page">
-    <h2 style="text-align:center">CHILLAX CAFÉ<br>ADVANCE ORDER<br>${copy}</h2>
+  $("print-area").innerHTML = ["ADMIN COPY", "KITCHEN COPY"].map(copy => `<section class="receipt" style="break-after:page">
+    <h2 style="text-align:center">${copy}</h2>
     <div>#${o.orderNumber}<br>Date: ${esc(o.dayKey)} ${esc(o.pickupTime)}<br>Name: ${esc(o.customerName)}<br>
     Contact: ${esc(o.contactNumber)}<br>${esc(o.fulfillment)}<br>${o.dropOff ? "Drop off: " + esc(o.dropOff) + "<br>" : ""}
     Payment: ${esc(o.paymentMethod)}</div><hr>
@@ -372,6 +372,7 @@ function mount() {
 }
 
 if (admin || pos) mount();
+if (admin) $("ao-open").hidden = true;
 new MutationObserver(editorChips).observe(document.body, { childList: true, subtree: true });
 
 authReady.then(() => {
