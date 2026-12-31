@@ -1,4 +1,3 @@
-
 /**
  * CHILLAX CAFE POS
  * 58MM THERMAL RECEIPTS
@@ -61,6 +60,16 @@ const cost = (label, value, className = "") => `
 /* =====================================
    SERVICE TYPE
 ===================================== */
+
+function comboDetails(name) {
+  const n = /pinoy favorite combo ([123])(?!.*\+)/i.exec(name || "")?.[1];
+  const dishes = {
+    1: "Half Crispy Chicken + Chopsuey + Pork Sinigang",
+    2: "6pcs Fried Chicken + Pakbet + Shrimp Sinigang",
+    3: "T-Bone Steak + Creamy Beef Broccoli + Salmon Sinigang",
+  };
+  return n ? `<div>${dishes[n]} + 4 cups Rice + 1 Pitcher Iced Tea</div>` : "";
+}
 
 function normalizeService(value, fallback = "Dine In") {
   const text = String(value || fallback)
@@ -151,7 +160,7 @@ function renderProduct(item) {
         </span>
 
         <span class="item-title">
-          ${html(item.name)}${item.size ? ` (${html(item.size)})` : ""}
+          ${html(item.name)}${item.size ? ` (${html(item.size)})` : ""}${comboDetails(item.name)}
         </span>
 
         ${serviceDetails.length ? `

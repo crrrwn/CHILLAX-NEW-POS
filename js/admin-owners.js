@@ -1276,6 +1276,26 @@ async function changeRule(
    PRINT KUYA GAA / KUYA BOSS
 ====================================== */
 
+async function pdfOwner(owner) {
+  const { from, to } = state.dates[owner];
+  const report = calculate(owner);
+  const name = owner === "gaa" ? "Kuya Gaa" : "Kuya Boss";
+  const money = n => "PHP " + Number(n || 0).toFixed(2);
+  const less = lessOf(owner, report.total);
+  const file = await window.chillaxPdf();
+  const style = { theme: "grid", styles: { fontSize: 9, textColor: 0, lineColor: 0 }, headStyles: { fillColor: 255, textColor: 0, lineWidth: 0.1, lineColor: 0 } };
+
+  file.text(`${name} Sales`, 14, 14);
+  file.setFontSize(10);
+  file.text(`${from || "start"} to ${to || "today"} | ${report.orders} orders`, 14, 21);
+  file.autoTable({ ...style, startY: 26, head: [["Category", "Item", "Qty", "Sales"]],
+    body: report.rows.map(r => [r.category, r.name || r.title || "", r.qty, money(r.sales)]) });
+  file.autoTable({ ...style, startY: file.lastAutoTable.finalY + 6, body: [
+    ["Boxes", money(report.boxSales)], ["Gross", money(report.total)],
+    [`Less ${LESS[owner]}%`, money(less)], ["Net", money(rounded(report.total - less))]] });
+  file.save(`${owner}-sales-${from || "start"}-to-${to || "today"}.pdf`);
+}
+
 function printOwner(owner) {
   const {
     from,
@@ -1439,6 +1459,13 @@ function setupNavigation() {
         printOwner(owner);
 
       filters.append(button);
+
+      const download = document.createElement("button");
+      download.type = "button";
+      download.className = "btn btn-outline";
+      download.textContent = "Download PDF";
+      download.onclick = () => pdfOwner(owner).catch(e => showStatus(e.message, true));
+      filters.append(download);
     }
 
     /* TABLE PAGINATION */

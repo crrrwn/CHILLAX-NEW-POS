@@ -6,7 +6,20 @@ import { collection, doc, onSnapshot, query, where, runTransaction, deleteDoc, s
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const isAddon = m => /add\s*-?ons?/i.test(m.category || "");
-const admin = !!$("section-dashboard"), pos = !!$("addon-name");
+const admin = !!$("section-dashboard");
+function comboDetails(name) {
+  const n = /pinoy favorite combo ([123])(?!.*\+)/i.exec(name || "")?.[1];
+  const dishes = {
+    1: "Half Crispy Chicken + Chopsuey + Pork Sinigang",
+    2: "6pcs Fried Chicken + Pakbet + Shrimp Sinigang",
+    3: "T-Bone Steak + Creamy Beef Broccoli + Salmon Sinigang",
+  };
+  return n ? `<div>${dishes[n]} + 4 cups Rice + 1 Pitcher Iced Tea</div>` : "";
+}
+
+const clock = t => t ? new Date(`2000-01-01T${t}`).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+const timeText = o => [o.pickupTime, o.pickupTimeEnd].filter(Boolean).map(clock).join(" - ");
+
 let menu = [], orders = [], lines = [], addons = [], editing = null, category = "All", shown = [];
 
 const PARTY = {
@@ -29,32 +42,6 @@ function chips(box, pick) {
     const b = e.target.closest("[data-i]");
     if (b) pick(list[b.dataset.i].label, list[b.dataset.i].price);
   };
-}
-
-let picks = {}, signature = "";
-function posChips() {
-  const name = $("addon-name");
-  if (!name) return;
-  let box = $("addon-chips");
-  if (!box) {
-    box = document.createElement("div");
-    box.id = "addon-chips";
-    name.closest("label").before(box);
-  }
-  const qty = $("addon-qty"), price = $("addon-price");
-  chips(box, (label, cost) => {
-    if ([name.value, qty.value, price.value].join("|") !== signature) {
-      picks = {};
-      if (name.value.trim()) picks[name.value.trim()] = { qty: Number(qty.value) || 1, price: Number(price.value) || 0 };
-    }
-    picks[label] = { qty: (picks[label]?.qty || 0) + 1, price: cost };
-    const list = Object.entries(picks), one = list.length === 1;
-    name.value = one ? label : list.map(([n, p]) => `${p.qty}x ${n}`).join(", ");
-    qty.value = one ? list[0][1].qty : 1;
-    price.value = one ? cost : list.reduce((s, [, p]) => s + p.qty * p.price, 0);
-    signature = [name.value, qty.value, price.value].join("|");
-    [name, qty, price].forEach(el => el.dispatchEvent(new Event("input", { bubbles: true })));
-  });
 }
 
 function editorChips() {
@@ -83,7 +70,8 @@ const count = id => Math.max(0, Math.floor(Number($(id).value) || 0));
 
 function typedAddon() {
   const name = $("ao-an").value.trim(), qty = count("ao-aq"), unitPrice = Number($("ao-ap").value || 0);
-  return name && qty && unitPrice >= 0 ? [{ name, qty, unitPrice }] : [];
+  const size = $("ao-as").value;
+  return name && qty && unitPrice >= 0 ? [{ name: size ? `${name} (${size})` : name, qty, unitPrice }] : [];
 }
 
 function build() {
@@ -149,13 +137,27 @@ function choose(m) {
   $("ao-no").onclick = () => pop.hidden = true;
   $("ao-yes").onclick = () => {
     const chosen = [...pop.querySelectorAll("[type=checkbox]:checked")].map(c => choices[c.value]);
-    if (choices.length && !chosen.length) return alert("Choose at least one dish.");
+    if (choices.length && !chosen.length) {
+      pop.querySelector("h3").textContent = "Choose at least one dish";
+      return;
+    }
     const parts = chosen.length ? [`Choices: ${chosen.join(", ")}`] : [];
-    if (party && chosen.length) parts.push(/set a/i.test(m.name) ? "FREE 1.5L Coke" : "FREE 1.5L Coke + 1 tub Graham");
     if ($("ao-cn")?.value.trim()) parts.push($("ao-cn").value.trim());
     pop.hidden = true;
     addLine(m, variants[pop.querySelector("[name=ao-v]:checked").value], parts.join(" | "), chosen);
   };
+}
+
+function modal(message, yes) {
+  const pop = $("ao-pop");
+  pop.hidden = false;
+  pop.innerHTML = `<div style="text-align:center"><h3>${yes ? "Please confirm" : "Notice"}</h3><p>${esc(message)}</p>
+    ${yes ? `<button type="button" id="ao-mno">Cancel</button> ` : ""}<button type="button" id="ao-myes" class="on">${yes || "OK"}</button></div>`;
+  return new Promise(done => {
+    const close = value => { pop.hidden = true; done(value); };
+    $("ao-myes").onclick = () => close(true);
+    if (yes) $("ao-mno").onclick = () => close(false);
+  });
 }
 
 const view = name => $("ao").dataset.view = name;
@@ -168,23 +170,37 @@ function reset() {
   draw();
 }
 
+let page = 1;
 function list() {
   if (!$("ao-list")) return;
-  $("ao-list").innerHTML = [...orders].sort((a, b) => a.dayKey.localeCompare(b.dayKey)).map(o =>
-    `<article><b>${esc(o.dayKey)} ${esc(o.pickupTime)}</b><h4>#${o.orderNumber} ${esc(o.customerName)}</h4>
-     <p>${esc(o.contactNumber)}<br>${esc(o.fulfillment)} ${esc(o.dropOff)}<br>${esc(o.orderNote)}</p><strong>${pesos(o.total)}</strong>
-     <div><button type="button" data-print="${o.id}">Print</button><button type="button" data-edit="${o.id}">Edit</button><button type="button" data-del="${o.id}" class="del">Delete</button></div></article>`).join("") || `<p>No advance orders yet.</p>`;
+  const sorted = [...orders].sort((a, b) => a.dayKey.localeCompare(b.dayKey) || a.orderNumber - b.orderNumber);
+  const pages = Math.max(1, Math.ceil(sorted.length / 5));
+  page = Math.min(Math.max(page, 1), pages);
+  const rows = sorted.slice((page - 1) * 5, page * 5).map(o => `<tr>
+    <td><b>${esc(o.dayKey)}</b><br>${esc(timeText(o))}</td>
+    <td>#${o.orderNumber}</td>
+    <td><b>${esc(o.customerName)}</b><br>${esc(o.contactNumber)}</td>
+    <td>${esc(o.fulfillment)}<br>${esc(o.dropOff)}</td>
+    <td>${[...(o.items || []), ...(o.addons || [])].map(l => `${l.qty}x ${esc(l.name)} ${esc(l.size || "")}${l.note ? `<small>${esc(l.note)}</small>` : ""}`).join("<br>")}
+    ${o.orderNote ? `<small>Note: ${esc(o.orderNote)}</small>` : ""}</td>
+    <td><b>${pesos(o.total)}</b><br>${esc(o.paymentMethod)}</td>
+    <td><button type="button" data-print="${o.id}">Print</button> <button type="button" data-edit="${o.id}">Edit</button> <button type="button" data-del="${o.id}" class="del">Delete</button></td></tr>`).join("");
+  $("ao-list").innerHTML = sorted.length ? `<div class="ao-scroll"><table>
+    <thead><tr>${["Date / Time", "No.", "Customer", "Delivery", "Order", "Total", "Actions"].map(h => `<th>${h}</th>`).join("")}</tr></thead>
+    <tbody>${rows}</tbody></table></div>
+    <nav><button type="button" data-page="-1" ${page === 1 ? "disabled" : ""}>‹ Prev</button><span>Page ${page} of ${pages}</span><button type="button" data-page="1" ${page === pages ? "disabled" : ""}>Next ›</button></nav>`
+    : `<p>No advance orders yet.</p>`;
 }
 
 function print(o) {
   const row = (a, b) => `<div style="display:flex;justify-content:space-between;gap:4px"><span>${a}</span><span>${b}</span></div>`;
   $("print-area").innerHTML = ["ADMIN COPY", "KITCHEN COPY"].map(copy => `<section class="receipt" style="break-after:page">
     <h2 style="text-align:center">${copy}</h2>
-    <div>#${o.orderNumber}<br>Date: ${esc(o.dayKey)} ${esc(o.pickupTime)}<br>Name: ${esc(o.customerName)}<br>
+    <div>#${o.orderNumber}<br>Date: ${esc(o.dayKey)}<br>Time: ${esc(timeText(o))}<br>Name: ${esc(o.customerName)}<br>
     Contact: ${esc(o.contactNumber)}<br>${esc(o.fulfillment)}<br>${o.dropOff ? "Drop off: " + esc(o.dropOff) + "<br>" : ""}
     Payment: ${esc(o.paymentMethod)}</div><hr>
     ${o.items.map(l => row(`${l.qty}x ${esc(l.name)} ${esc(l.size || "")}`, pesos(l.qty * l.unitPrice))
-      + `<div>${esc(l.serveType)}${l.discountRate ? ` | ${l.discountRate}% off` : ""}${l.note ? "<br>" + esc(l.note) : ""}</div>`).join("")}
+      + comboDetails(l.name) + `<div>${esc(l.serveType)}${l.discountRate ? ` | ${l.discountRate}% off` : ""}${l.note ? "<br>" + esc(l.note) : ""}</div>`).join("")}
     ${(o.addons || []).map(a => row(`${a.qty}x ${esc(a.name)}`, pesos(a.qty * a.unitPrice))).join("")}
     ${o.packagingFee ? row("Box charge", pesos(o.packagingFee)) : ""}${o.discountAmount ? row("Discount", "−" + pesos(o.discountAmount)) : ""}<hr>${row("TOTAL", pesos(o.total))}
     <div>Note: ${esc(o.orderNote || "-")}</div></section>`).join("");
@@ -195,9 +211,9 @@ async function save(e) {
   e.preventDefault();
   const date = $("ao-date").value, type = $("ao-type").value, drop = $("ao-drop").value.trim();
   const built = build();
-  if (date <= dayKey()) return alert("Choose a date after today.");
-  if (!built.items.length && !built.addons.length) return alert("Add at least one item.");
-  if (type === "Delivery" && !drop) return alert("Enter the drop off address.");
+  if (date <= dayKey()) return modal("Choose a date after today.");
+  if (!built.items.length && !built.addons.length) return modal("Add at least one item.");
+  if (type === "Delivery" && !drop) return modal("Enter the drop off address.");
   const button = $("ao-save");
   button.disabled = true;
   try {
@@ -208,7 +224,7 @@ async function save(e) {
       orderType: built.items.some(i => i.serveType === "Take Out") ? "Take Out" : $("ao-serve").value,
       paymentMethod: $("ao-pay").value, customerName: $("ao-name").value.trim(),
       contactNumber: $("ao-contact").value.trim(), fulfillment: type, dropOff: drop,
-      pickupTime: $("ao-time").value, orderNote: $("ao-note").value.trim(), encodedAt: old?.encodedAt || serverTimestamp() };
+      pickupTime: $("ao-time").value, pickupTimeEnd: $("ao-time2").value, orderNote: $("ao-note").value.trim(), encodedAt: old?.encodedAt || serverTimestamp() };
     const number = await runTransaction(db, async tx => {
       let n = old?.orderNumber;
       if (!old || old.dayKey !== date) {
@@ -223,7 +239,7 @@ async function save(e) {
     reset();
     print({ ...data, orderNumber: number });
   } catch (error) {
-    alert("Not saved: " + error.message);
+    modal("Not saved: " + error.message);
   } finally {
     button.disabled = false;
   }
@@ -235,7 +251,7 @@ function edit(o) {
   lines = o.items.map(l => ({ ...l, note: l.note || "" }));
   addons = (o.addons || []).map(a => ({ ...a }));
   const boxes = manualBoxesForOrder(o);
-  const values = { date: o.dayKey, time: o.pickupTime, name: o.customerName, contact: o.contactNumber,
+  const values = { date: o.dayKey, time: o.pickupTime, time2: o.pickupTimeEnd, name: o.customerName, contact: o.contactNumber,
     type: o.fulfillment, drop: o.dropOff, pay: o.paymentMethod, note: o.orderNote, serve: o.orderType,
     b15: boxes["15"] || 0, b25: boxes["25"] || 0 };
   Object.entries(values).forEach(([k, v]) => $("ao-" + k).value = v ?? "");
@@ -275,12 +291,15 @@ const css = `
 #ao-pop[hidden]{display:none}
 #ao-pop>div{background:#fff;border-radius:16px;padding:18px;width:min(420px,92%);max-height:85%;overflow:auto}
 #ao-pop label{display:block;padding:6px 0}
-#ao-list{display:none;flex:1;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;align-content:start}
-#ao-list article{background:#fff;border:1px solid #e2d3c2;border-left:5px solid #a4581f;border-radius:12px;padding:12px}
-#ao-list h4{margin:6px 0}
-#ao-list article div{display:flex;gap:6px;margin-top:8px}
+#ao-list{display:none;flex:1}
+#ao .ao-scroll{overflow-x:auto;background:#fff;border:1px solid #e2d3c2;border-radius:12px}
+#ao table{width:100%;min-width:720px;border-collapse:collapse;font-size:14px;text-align:left}
+#ao th{background:#4a2c1a;color:#fff;padding:10px}
+#ao td{padding:10px;border-top:1px solid #e2d3c2;vertical-align:top}
+#ao td:last-child{white-space:nowrap}
+#ao nav{display:flex;justify-content:center;align-items:center;gap:12px;padding:12px}
 #ao[data-view=list] #ao-body{display:none}
-#ao[data-view=list] #ao-list{display:grid}
+#ao[data-view=list] #ao-list{display:block}
 @media(max-width:760px){
 #ao{width:100vw;height:100dvh;border-radius:0}
 #ao header h3{font-size:15px}
@@ -301,7 +320,9 @@ function mount() {
         <input id="ao-name" class="wide" placeholder="Customer name" required>
         <input id="ao-contact" class="wide" type="tel" placeholder="Contact number" required>
         <label>Date<input id="ao-date" type="date" required></label>
-        <label>Time<input id="ao-time" type="time"></label>
+        <span></span>
+        <label>Time from<input id="ao-time" type="time"></label>
+        <label>Time to<input id="ao-time2" type="time"></label>
         <select id="ao-type"><option>Pick up</option><option>Delivery</option></select>
         <input id="ao-drop" placeholder="Drop off address">
         <label>Order type<select id="ao-serve"><option>Dine In</option><option selected>Take Out</option></select></label>
@@ -310,6 +331,7 @@ function mount() {
         <label>Extra ₱15 box<input id="ao-b15" type="number" min="0" value="0"></label>
         <label>Extra ₱25 box<input id="ao-b25" type="number" min="0" value="0"></label>
         <input id="ao-an" class="wide" maxlength="70" placeholder="Extra add-on name">
+        <select id="ao-as" class="wide" aria-label="Add-on size"><option value="">No size</option><option>Small</option><option>Medium</option><option>Large</option><option>XL</option></select>
         <input id="ao-aq" type="number" min="1" value="1" aria-label="Add-on quantity">
         <input id="ao-ap" type="number" min="0" step="0.01" placeholder="Unit price">
         <button type="button" id="ao-addon" class="wide">+ Add add-on</button>
@@ -324,17 +346,17 @@ function mount() {
   $("ao-open").onclick = () => { $("ao").showModal(); grid(); draw(); list(); };
   $("ao-close").onclick = () => $("ao").close();
   $("ao-new").onclick = () => { reset(); view("new"); };
-  $("ao-show").onclick = () => view("list");
+  $("ao-show").onclick = () => { page = 1; list(); view("list"); };
   $("ao-form").onsubmit = save;
   $("ao-search").oninput = grid;
   $("ao-cats").onclick = e => { if (e.target.dataset.cat) { category = e.target.dataset.cat; grid(); } };
   $("ao-grid").onclick = e => { const b = e.target.closest("[data-i]"); if (b) choose(shown[b.dataset.i]); };
-  ["ao-b15", "ao-b25", "ao-an", "ao-aq", "ao-ap"].forEach(id => $(id).oninput = totals);
+  ["ao-b15", "ao-b25", "ao-an", "ao-as", "ao-aq", "ao-ap"].forEach(id => $(id).oninput = totals);
   $("ao-addon").onclick = () => {
     const [a] = typedAddon();
-    if (!a) return alert("Enter add-on name, quantity and price.");
+    if (!a) return modal("Enter add-on name, quantity and price.");
     addons.push(a);
-    $("ao-an").value = $("ao-ap").value = "";
+    $("ao-an").value = $("ao-ap").value = $("ao-as").value = "";
     $("ao-aq").value = 1;
     draw();
   };
@@ -358,27 +380,29 @@ function mount() {
     draw();
   };
   $("ao-list").onclick = async e => {
+    if (e.target.dataset.page) { page += Number(e.target.dataset.page); list(); return; }
     const d = e.target.dataset, o = orders.find(x => x.id === (d.print || d.edit || d.del));
     if (!o) return;
     if (d.print) print(o);
     else if (d.edit) edit(o);
-    else if (confirm(`Delete order of ${o.customerName}?`)) {
+    else if (await modal(`Delete order of ${o.customerName}?`, "Delete")) {
       try {
         await deleteDoc(doc(db, "orders", o.id));
         if (editing?.id === o.id) reset();
-      } catch (error) { alert("Not deleted: " + error.message); }
+      } catch (error) { modal("Not deleted: " + error.message); }
     }
   };
 }
 
-if (admin || pos) mount();
-if (admin) $("ao-open").hidden = true;
+if (admin) {
+  mount();
+  $("ao-open").hidden = true;
+}
 new MutationObserver(editorChips).observe(document.body, { childList: true, subtree: true });
 
 authReady.then(() => {
   onSnapshot(collection(db, "menu"), s => {
     menu = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
-    posChips();
     grid();
   });
   onSnapshot(query(collection(db, "orders"), where("isAdvance", "==", true)), s => {

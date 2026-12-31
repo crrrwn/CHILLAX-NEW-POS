@@ -1318,7 +1318,8 @@
             Extra add-on charge (optional)
           </div>
 
-          <label for="addon-name">
+          <div style="display:flex;gap:8px;align-items:flex-end">
+          <div style="flex:1;min-width:0"><label for="addon-name">
             Add-on name
 
             <input
@@ -1327,7 +1328,11 @@
               placeholder="e.g. Extra gravy"
               maxlength="70"
             >
-          </label>
+          </label></div>
+          <button type="button" id="addon-plus" class="btn btn-primary" aria-label="Add add-on">+</button>
+          </div>
+          <div id="addon-queued"></div>
+          <input type="hidden" id="addon-list">
 
           <div class="box-qty-row">
 

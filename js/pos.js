@@ -120,7 +120,39 @@ function currentBoxes() {
 }
 
 /* CUSTOM ADD-ONS */
+function queuedAddons() {
+  try {
+    return JSON.parse($("addon-list")?.value || "[]");
+  } catch {
+    return [];
+  }
+}
+
 function currentAddons() {
+  return [...queuedAddons(), ...typedAddon()];
+}
+
+function renderAddonList() {
+  $("addon-queued").replaceChildren(...queuedAddons().map((a, i) => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0";
+    const text = document.createElement("span");
+    text.textContent = `${a.qty}x ${a.name} · ₱${(a.qty * a.unitPrice).toFixed(2)}`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "✕";
+    remove.onclick = () => setAddonList(queuedAddons().filter((_, n) => n !== i));
+    row.append(text, remove);
+    return row;
+  }));
+}
+
+function setAddonList(list) {
+  $("addon-list").value = list.length ? JSON.stringify(list) : "";
+  $("addon-list").dispatchEvent(new Event("input"));
+}
+
+function typedAddon() {
   const name = $("addon-name").value.trim();
   const qty = positiveInt($("addon-qty").value);
   const unitPrice = Number(
@@ -201,6 +233,7 @@ function draftSnapshot() {
         "existing-order",
         "box-15",
         "box-25",
+        "addon-list",
         "addon-name",
         "addon-qty",
         "addon-price"
@@ -222,6 +255,7 @@ function saveActiveDraft() {
       cart.length ||
       $("customer-name").value.trim() ||
       $("addon-name").value.trim() ||
+      $("addon-list").value ||
       positiveInt($("box-15").value) ||
       positiveInt($("box-25").value);
 
@@ -252,6 +286,7 @@ function resetWorkingOrder() {
     "existing-order": "",
     "box-15": "0",
     "box-25": "0",
+    "addon-list": "",
     "addon-name": "",
     "addon-qty": "1",
     "addon-price": ""
@@ -277,6 +312,7 @@ function holdCurrent() {
   if (
     !cart.length &&
     !$("addon-name").value.trim() &&
+    !$("addon-list").value &&
     !positiveInt($("box-15").value) &&
     !positiveInt($("box-25").value)
   ) {
@@ -338,6 +374,7 @@ function restoreWaiting(id) {
   const hasCurrent =
     cart.length ||
     $("addon-name").value.trim() ||
+      $("addon-list").value ||
     positiveInt($("box-15").value) ||
     positiveInt($("box-25").value);
 
@@ -572,6 +609,7 @@ function initializeWaitingList() {
       "existing-order",
       "box-15",
       "box-25",
+      "addon-list",
       "addon-name",
       "addon-qty",
       "addon-price"
@@ -1236,6 +1274,7 @@ function renderCart() {
 
   /* TOTAL CALCULATIONS */
   const boxes = currentBoxes();
+  renderAddonList();
   const extras = currentAddons();
 
   const subtotal = cart.reduce(
@@ -1508,15 +1547,11 @@ function openSizeModal(item) {
       "#combo-notes"
     )?.value.trim();
 
-    const freebie =
-      item.name.toLowerCase().includes("set a")
-        ? "FREE 1.5L Coke"
-        : "FREE 1.5L Coke + 1 tub Graham";
+    
 
     const parts = choices.length
       ? [
-          `Choices: ${chosen.join(", ")}`,
-          freebie
+          `Choices: ${chosen.join(", ")}`
         ]
       : [];
 
@@ -1578,6 +1613,7 @@ for (
     "box-25",
     "addon-qty",
     "addon-price",
+    "addon-list",
     "addon-name"
   ]
 ) {
@@ -1615,7 +1651,7 @@ checkoutBtn.addEventListener(
 
     const rawName = $("addon-name").value.trim();
 
-    if (rawName && !addons.length) {
+    if (rawName && !typedAddon().length) {
       toast(
         "Enter valid add-on quantity and price."
       );
@@ -1952,6 +1988,7 @@ checkoutBtn.addEventListener(
       } catch {}
 
       $("customer-name").value = "";
+      $("addon-list").value = "";
       $("addon-name").value = "";
       $("addon-price").value = "";
       $("addon-qty").value = "1";
@@ -2188,4 +2225,16 @@ initializeWaitingList();
 listenMenu().catch(error => {
   console.error(error);
   connectionError(error.message);
+});
+
+$("addon-plus").addEventListener("click", () => {
+  const [addon] = typedAddon();
+  if (!addon) {
+    toast("Enter add-on name, quantity and price.");
+    return;
+  }
+  $("addon-name").value = "";
+  $("addon-price").value = "";
+  $("addon-qty").value = "1";
+  setAddonList([...queuedAddons(), addon]);
 });

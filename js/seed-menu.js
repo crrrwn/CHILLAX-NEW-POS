@@ -96,4 +96,41 @@ async function importMenu() {
   await batch.commit();
   localStorage.setItem(FLAG, new Date().toISOString());
 }
-if (document.getElementById("section-dashboard")) importMenu().catch(e => alert("Menu import failed: " + e.message));
+/* Puts the full contents on the Family Meals combos, ONCE. Old orders are not changed. */
+const FAMILY_FLAG = "chillax-family-meals-v2";
+const FAMILY = [
+  ["Pinoy Favorite Combo 1: Half Crispy Chicken + Chopsuey + Pork Sinigang + 4 cups Rice + 1 Pitcher Iced Tea", 1199],
+  ["Pinoy Favorite Combo 2: 6pcs Fried Chicken + Pakbet + Shrimp Sinigang + 4 cups Rice + 1 Pitcher Iced Tea", 1299],
+  ["Pinoy Favorite Combo 3: T-Bone Steak + Creamy Beef Broccoli + Salmon Sinigang + 4 cups Rice + 1 Pitcher Iced Tea", 1799],
+];
+async function updateFamilyMeals() {
+  if (localStorage.getItem(FAMILY_FLAG)) return;
+  const items = await getDocs(collection(db, "menu"));
+  const batch = writeBatch(db);
+  FAMILY.forEach(([name, price], i) => {
+    const found = items.docs.filter(d => key(d.data().name).includes(`pinoyfavoritecombo${i + 1}`));
+    if (found.length) found.forEach(d => batch.update(d.ref, { name, price }));
+    else batch.set(doc(collection(db, "menu")), { category: "Family Meals", name, price, priceLarge: null, variants: [], available: true, sortOrder: 9000 + i });
+  });
+  await batch.commit();
+  localStorage.setItem(FAMILY_FLAG, new Date().toISOString());
+}
+/* Adds BBQ and Puto ONCE. */
+const EXTRA_FLAG = "chillax-bbq-puto-v1";
+async function addExtras() {
+  if (localStorage.getItem(EXTRA_FLAG)) return;
+  const items = await getDocs(collection(db, "menu"));
+  const present = new Set(items.docs.map(d => key(d.data().name)));
+  const batch = writeBatch(db);
+  [["BBQ", 45], ["BBQ Legs", 65], ["Puto (50 pcs)", 550]].forEach(([name, price], i) => {
+    if (!present.has(key(name)))
+      batch.set(doc(collection(db, "menu")), { category: "BBQ & Puto", name, price, priceLarge: null, variants: [], available: true, sortOrder: 9100 + i });
+  });
+  const cats = await getDocs(collection(db, "categories"));
+  if (!cats.docs.some(d => key(d.data().name) === key("BBQ & Puto")))
+    batch.set(doc(collection(db, "categories")), { name: "BBQ & Puto", order: 900 });
+  await batch.commit();
+  localStorage.setItem(EXTRA_FLAG, new Date().toISOString());
+}
+if (document.getElementById("section-dashboard"))
+  importMenu().then(updateFamilyMeals).then(addExtras).catch(e => alert("Menu import failed: " + e.message));
